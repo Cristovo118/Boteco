@@ -8,7 +8,7 @@
 <meta name="theme-color" content="#1a0f0c">
 <title>Boteco: sinuca, baralho, dardos e mais</title>
 <meta name="claude:search" content="Jogos de bar no navegador com menu: sinuca, 21 (blackjack), dardos, dados, caça-níquel e jogo da velha. Visual de boteco brasileiro com letreiro neon, madeira escura e feltro verde. Fichas e recordes ficam salvos.">
-<link href="https://fonts.googleapis.com/css2?family=Alfa+Slab+One&family=Nunito:wght@500;800&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Alfa+Slab+One&family=Nunito:wght@500;800&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
 <style>
 :root{color-scheme:dark;--bg:#0b1f18;--tx:#fdf3dc;--am:#f2bd4b;--ne:#f2bd4b;--ou:#8fa98f;--md:#153a2c}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
@@ -4546,6 +4546,15 @@ function abreChat(){chat.hidden=false;naoLidas=0;badge();pop.hidden=true;$('nct'
 $('ntxt').onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();enviaChat($('ntxt').value);$('ntxt').value=''}};
 
 /* ---------- voz ---------- */
+const faixa=el('<div role="status" style="position:absolute;left:50%;top:8px;transform:translateX(-50%);z-index:150;pointer-events:none;white-space:nowrap;padding:5px 14px;border-radius:99px;background:#111d;border:2px solid #ffc814;color:#fff3c4;font:900 .85rem Nunito,sans-serif" hidden></div>');app.appendChild(faixa);
+let actx=null,meuAnal=null;const fala={eu:false,el:false};
+function mostraFala(){const q=[fala.el&&quem(),fala.eu&&falando&&'Você'].filter(Boolean);faixa.hidden=!q.length;faixa.textContent='🎤 '+q.join(' e ')+(q.length>1?' falando':' está falando');dock.classList.toggle('fala',fala.el)}
+function vigia(s,k){
+ const AC=window.AudioContext||window.webkitAudioContext;actx=actx||new AC();actx.resume();
+ const an=actx.createAnalyser();an.fftSize=256;actx.createMediaStreamSource(s).connect(an);
+ const buf=new Uint8Array(an.frequencyBinCount);
+ return setInterval(()=>{an.getByteFrequencyData(buf);let t=0;for(const v of buf)t+=v;fala[k]=t/buf.length>14;mostraFala()},150);
+}
 async function ligaMic(){
  if(!NET.on)return;
  if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia)return toast('O microfone só funciona em site com https.');
@@ -4556,10 +4565,13 @@ async function ligaMic(){
   try{outCall=peer.call(conn.peer,mic)}catch(e){toast('Não consegui iniciar a voz.')}
  }
  mic.getAudioTracks().forEach(t=>t.enabled=true);
- falando=true;micUI();linha('•','Seu microfone está ligado','sis');
+ falando=true;micUI();
+ try{if(!meuAnal)meuAnal=vigia(mic,'eu')}catch(e){}
+linha('•','Seu microfone está ligado','sis');
 }
 function mudoMic(){if(mic)mic.getAudioTracks().forEach(t=>t.enabled=false);falando=false;micUI()}
 function paraMic(tudo){
+ if(tudo){clearInterval(meuAnal);meuAnal=null;fala.eu=fala.el=false;mostraFala()}
  if(mic&&tudo){mic.getTracks().forEach(t=>t.stop());mic=null}
  falando=false;micUI();
 }
@@ -4573,7 +4585,7 @@ function recebeCall(c){
  if(inCall){try{inCall.close()}catch(e){}}
  inCall=c;c.answer();
  c.on('stream',s=>toca(s));
- c.on('close',()=>{if(inCall===c){inCall=null;if(aud)aud.srcObject=null;if(anal){clearInterval(anal);anal=null;dock.classList.remove('fala')}}});
+ c.on('close',()=>{if(inCall===c){inCall=null;if(aud)aud.srcObject=null;if(anal){clearInterval(anal);anal=null}fala.el=false;mostraFala()}});
 }
 function toca(s){
  if(!aud){aud=new Audio();aud.autoplay=true;aud.playsInline=true}
@@ -4581,11 +4593,7 @@ function toca(s){
  const p=aud.play();
  if(p&&p.catch)p.catch(()=>{toast('Toque na tela para ouvir '+quem());addEventListener('pointerdown',()=>aud.play().catch(()=>{}),{once:true})});
  linha('•',quem()+' ligou o microfone','sis');
- try{
-  const AC=window.AudioContext||window.webkitAudioContext,ctx=new AC(),src=ctx.createMediaStreamSource(s),an=ctx.createAnalyser();an.fftSize=256;src.connect(an);
-  const buf=new Uint8Array(an.frequencyBinCount);if(anal)clearInterval(anal);
-  anal=setInterval(()=>{an.getByteFrequencyData(buf);let t=0;for(const v of buf)t+=v;dock.classList.toggle('fala',t/buf.length>14)},150);
- }catch(e){}
+ try{if(anal)clearInterval(anal);anal=vigia(s,'el')}catch(e){}
 }
 
 /* ---------- lobby (sala) ---------- */
@@ -4736,6 +4744,7 @@ function inicia(g){
 NET.onGo=g=>{
  if(NET.jogo&&g!==NET.jogo){send({t:'leave'});NET.jogo=null;restaura()}
  nbtn.hidden=g!=='menu';
+ if(NET.on&&!NET.jogo&&['velha','dados','dardos','sinuca'].includes(g))setTimeout(()=>{if(NET.on&&!NET.jogo&&atual===g)inicia(g)},0);
  if(NET.on)send({t:'bp',i:g==='salao'?1:0});
 };
 /* posição no bar, chamada pelo salão a cada quadro */
@@ -5048,5 +5057,14 @@ button[aria-pressed=true],.go,.caixa .apostas button[aria-pressed=true],.nacoes 
 #menu .comprar,#bloja .comprar{flex:none;display:flex;align-items:center;justify-content:center;gap:6px;width:100%;min-height:42px;margin:0;border-radius:99px;font:900 .95rem Nunito,sans-serif;background:#ffc814;border:2px solid #ffe37a;color:#111}
 #menu .comprar[data-falta],#bloja .comprar[data-falta]{background:#26241d;border-color:#5a5030;color:#bdb490}
 </style>
+<script>
+/* salva a partida de sinuca (fora do online) e avisa se o navegador não deixa salvar */
+(()=>{
+ const v=S('mesa',null);
+ if(v&&!G&&Array.isArray(v.bolas))G=v;
+ setInterval(()=>{if(!G||G.modo==='net')return;if(G.fase==='fim')W('mesa',null);else if(G.fase==='mira')W('mesa',{...G,anim:[],tac:null,golpe:null})},1000);
+ try{localStorage.setItem('boteco:teste','1');localStorage.removeItem('boteco:teste')}catch(e){setTimeout(()=>toast('Este navegador não está salvando seu progresso.'),1500)}
+})();
+</script>
 </body>
 </html>
