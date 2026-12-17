@@ -2081,7 +2081,7 @@ function painel(a){
  $('abas').hidden=!!a;$('painel').hidden=!a;
  if(!a)return;
  let t,h;
- if(a==='jogos'){t='Jogos';h='<div id="lista">'+GAMES.map(g=>`<button class="card" data-g="${g[0]}">${IC[g[0]]}<b>${g[1]}</b></button>`).join('')+'</div>'}
+ if(a==='jogos'){t='Jogos';h='<div id="lista">'+GAMES.map(g=>`<button class="card" data-g="${g[0]}">${IC[g[0]]||'🂡'}<b>${g[1]}</b></button>`).join('')+'</div>'}
  if(a==='pessoa'){t='Personagem';h=vitrine(a)}
  if(a==='loja'){t='Loja';h=vitrine(a)}
  if(a==='ajustes'){t='Configurações';const ocultas=Object.keys(regrasOff()).length;
@@ -2813,8 +2813,8 @@ function mesa3d(){
  if(!window.THREE)return toast('A mesa 3D precisa de internet');
  const el=$('c3');
  if(!T3){
-  const r=new THREE.WebGLRenderer({antialias:true,alpha:true});
-  r.setPixelRatio(Math.min(2,devicePixelRatio));r.shadowMap.enabled=true;r.shadowMap.type=THREE.PCFSoftShadowMap;
+  const r=new THREE.WebGLRenderer({antialias:false,alpha:true});
+  r.setPixelRatio(Math.min(1.25,devicePixelRatio));r.shadowMap.enabled=true;r.shadowMap.type=THREE.PCFShadowMap;
   r.toneMapping=THREE.ACESFilmicToneMapping;r.toneMappingExposure=1.25;
   el.appendChild(r.domElement);T3={r,cam:new THREE.PerspectiveCamera(46,1,.1,60)};
   camControles(el);requestAnimationFrame(quadro);
@@ -2831,7 +2831,7 @@ function mesa3d(){
  s.add(new THREE.HemisphereLight(0xffe2b8,0x2a160c,.55));
  const luz=new THREE.SpotLight(0xffd6a0,1.35,16,Math.PI/3,.65,1);
  luz.position.set(0,3.2,0);luz.target.position.set(0,1,0);s.add(luz);s.add(luz.target);
- luz.castShadow=true;luz.shadow.mapSize.set(2048,2048);luz.shadow.camera.near=.6;luz.shadow.camera.far=9;luz.shadow.bias=-.0006;
+ luz.castShadow=true;luz.shadow.mapSize.set(1024,1024);luz.shadow.camera.near=.6;luz.shadow.camera.far=9;luz.shadow.bias=-.0006;
  const fill=new THREE.PointLight(0xff9a5a,.4,14);fill.position.set(0,2.4,0);s.add(fill);
 
  /* salão: piso de tábuas, tapete, paredes de lambri, teto, letreiros e prateleiras */
@@ -3203,6 +3203,7 @@ function quadro(n){
  requestAnimationFrame(quadro);if(atual!=='baralho'||!T3.s||!$('regras').hidden)return; /* 3D parado enquanto o tutorial cobre a tela */
  T3.voo=T3.voo.filter(v=>{const k=Math.min(1,(n-v.t)/(v.dur||420));if(k<0)return true;v.m.visible=true;const s=k*k*(3-2*k);v.m.position.lerpVectors(v.de,v.para,s);if(v.cresce)v.m.scale.setScalar(.55+(CM-.55)*s);if(v.giro!==undefined)v.m.rotation.z=v.giro+(1-s)*1.6;v.m.position.y+=Math.sin(k*Math.PI)*.7;if(k>=1&&v.some){T3.s.remove(v.m);const q=T3.cartas.indexOf(v.m);if(q>=0)T3.cartas.splice(q,1)}return k<1});
  T3.p.forEach((p,i)=>{const k=Math.max(0,1-(n-p.gesto)/500);p.h.rotation.y=Math.sin(n/900+i*2)*.18;p.g.position.y=Math.sin(n/700+i)*.008;p.bracos[1].rotation.x=-Math.sin(k*Math.PI)*.7});
+ if(n-(T3.ult||0)<30)return;T3.ult=n; /* até 30 quadros por segundo */
  camQuadro();T3.p.forEach(p=>{if(!p.m)return;const u=p.m.material.uniforms;u.tempo.value=n/1000;u.pisca.value=(n+p.a*900)%3700<130?1:0;u.aceno.value=Math.sin(Math.max(0,1-(n-p.gesto)/500)*Math.PI)});maos3d();
  const sm=x=>{x=Math.max(0,Math.min(1,x));return x*x*(3-2*x)};
  T3.p.forEach((p,i)=>{
@@ -3971,7 +3972,7 @@ const mat=(c,o={})=>new T.MeshStandardMaterial({color:c,roughness:.6,...o});
 const add=(g,m,x,y,z,p=sc)=>{const o=new T.Mesh(g,typeof m==='string'?mat(m):m);o.position.set(x,y,z);p.add(o);return o};
 const bx=(a,b,c)=>new T.BoxGeometry(a,b,c),ci=(a,b,h,n=24)=>new T.CylinderGeometry(a,b,h,n);
 function monta(){
- r=new T.WebGLRenderer({antialias:true});r.setPixelRatio(1);r.setSize(CW*Math.min(DPR,1.5),CH*Math.min(DPR,1.5),false);
+ r=new T.WebGLRenderer({antialias:false});r.setPixelRatio(1);r.setSize(CW,CH,false);
  r.toneMapping=T.ACESFilmicToneMapping;r.toneMappingExposure=.95;
  sc=new T.Scene();sc.background=new T.Color('#1c0e06');
  cam=new T.PerspectiveCamera(52,CW/CH,.1,60);
@@ -4476,6 +4477,7 @@ function conectou(){
 }
 function derruba(aviso){
  const era=NET.on,noJogo=!!NET.jogo;
+ fecha();
  paraMic(true);
  if(inCall){try{inCall.close()}catch(e){}inCall=null}
  if(outCall){try{outCall.close()}catch(e){}outCall=null}
@@ -4514,6 +4516,12 @@ function recebe(m){
   case'abre':
    toast(quem()+(m.g==='bar'?' te chamou para andar pelo bar':' chamou para jogar'));
    fechaLob();NET.jogo=null;abre(m.g,m.ini,false);break;
+  case'convite':convidado(m.g);break;
+  case'aceito':if(pend&&pend===m.g){fecha();comeca(m.g)}break;
+  case'recusado':if(pend){const g=pend;fecha();toast(quem()+' recusou o convite');if(atual===g)go('menu')}break;
+  case'cancela':fecha();break;
+  case'e21':dono=false;mesa={h:m.h,s:m.s};ver21();break;
+  case'c21':joga(1,m.a);break;
   case'leave':
    if(NET.jogo){NET.jogo=null;restaura();toast(quem()+' saiu do jogo');go('menu')}
    break;
@@ -4646,7 +4654,7 @@ function lob(){
   </div></div>`;
  }else{
   tit='Sala '+(codigo||'');sub=`<small><i></i>Conectado com ${esc(quem())}</small>`;
-  const jg=[['sinuca','Sinuca'],['velha','Jogo da velha'],['dados','Dados'],['dardos','Dardos']];
+  const jg=[['sinuca','Sinuca'],['velha','Jogo da velha'],['dados','Dados'],['dardos','Dardos'],['v21','21 (cartas)']];
   corpo=`<div class="nb2">
   <div class="ncol">
    <div class="npc eu">${avt(foto,nome||'Jogador',50)}<div><b>${esc(nome||'Jogador')}</b><small>Você</small></div></div>
@@ -4656,7 +4664,7 @@ function lob(){
   </div>
   <div class="ncol">
    <p class="dica" style="margin:0">Escolha um jogo. O seu amigo entra junto.</p>
-   <div class="ng2">${jg.map(g=>`<button class="card" data-j="${g[0]}">${IC[g[0]]}<b>${g[1]}</b></button>`).join('')}
+   <div class="ng2">${jg.map(g=>`<button class="card" data-j="${g[0]}">${IC[g[0]]||'🂡'}<b>${g[1]}</b></button>`).join('')}
     <button class="card bar" data-j="bar">${ICN.bar}<b>Andar no bar</b></button>
     <button class="card nsair" data-n="sair" style="min-height:82px">${ICN.sai}<b>Sair da sala</b></button></div>
   </div></div>`;
@@ -4734,8 +4742,49 @@ function abre(g,ini,local){
  else if(g==='dardos')aInit();
  else if(g==='sinuca'&&local)novaMesa('net');
 }
+/* convite: o jogo só abre depois que o amigo aceita */
+const cx=el('<div hidden style="position:absolute;inset:0;z-index:140;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;background:#0d0b08f2;color:#fff3c4;font:800 1rem Nunito,sans-serif;text-align:center;padding:12px"></div>');app.appendChild(cx);
+let pend=null,dono=false,mesa=null;
+function caixa(txt,bts){cx.textContent='';const p=document.createElement('div');p.style.whiteSpace='pre-line';p.textContent=txt;cx.appendChild(p);
+ for(const [r,f] of bts){const b=document.createElement('button');b.className='go';b.textContent=r;b.onclick=f;cx.appendChild(b)}cx.hidden=false;cx.style.display='flex'}
+function fecha(){cx.hidden=true;cx.style.display='none';pend=null;mesa=null}
+const NOMEJ={velha:'Jogo da velha',dados:'Dados',dardos:'Dardos',sinuca:'Sinuca',bar:'Andar no bar',v21:'21 (cartas)'};
+function cancela(){send({t:'cancela'});const g=pend;fecha();if(atual===g)go('menu')}
 function inicia(g){
+ if(!NET.on||pend)return;
+ pend=g;fechaLob();send({t:'convite',g});
+ caixa('Esperando '+quem()+' aceitar '+NOMEJ[g]+'…',[['Cancelar',cancela]]);
+}
+function convidado(g){
+ if(!NOMEJ[g])return;
+ pend=null;fechaLob();
+ caixa(quem()+' chamou para: '+NOMEJ[g],[['Aceitar',()=>{fecha();send({t:'aceito',g})}],['Recusar',()=>{fecha();send({t:'recusado'})}]]);
+}
+/* 21 entre os dois: quem convidou embaralha e manda o estado */
+const soma=h=>{let t=0,a=0;for(const c of h){const v=c.slice(0,-1);if(v==='A'){a++;t+=11}else t+=Math.min(10,+v||10)}while(t>21&&a--)t-=10;return t};
+function novo21(){
+ const d=[];for(const n of'♠♥♦♣')for(const v of['A',2,3,4,5,6,7,8,9,10,'J','Q','K'])d.push(v+n);
+ for(let i=d.length;--i;){const j=Math.random()*(i+1)|0;[d[i],d[j]]=[d[j],d[i]]}
+ dono=true;mesa={d,h:[[d.pop(),d.pop()],[d.pop(),d.pop()]],s:[0,0]};manda();
+}
+function manda(){send({t:'e21',h:mesa.h,s:mesa.s});ver21()}
+function joga(i,a){
+ if(!mesa||!dono)return;
+ if(a==='n'){if(mesa.s[0]&&mesa.s[1])novo21();return}
+ if(mesa.s[i])return;
+ if(a==='p'){mesa.h[i].push(mesa.d.pop());if(soma(mesa.h[i])>=21)mesa.s[i]=1}else mesa.s[i]=1;
+ manda();
+}
+function ver21(){
+ const eu=dono?0:1,o=1-eu,{h,s:st}=mesa,fim=st[0]&&st[1],pts=i=>soma(h[i])>21?0:soma(h[i]);
+ const age=a=>()=>dono?joga(0,a):send({t:'c21',a});
+ const res=!fim?(st[eu]?'Esperando '+quem()+'…':'Sua vez: pedir ou parar?'):pts(eu)===pts(o)?'Empate':pts(eu)>pts(o)?'Você venceu!':quem()+' venceu';
+ const bts=fim?[['Nova rodada',age('n')]]:st[eu]?[]:[['Pedir carta',age('p')],['Parar',age('s')]];
+ caixa(quem()+': '+(fim?h[o].join(' ')+' = '+soma(h[o]):h[o].map(()=>'🂠').join(' '))+'\n\nVocê: '+h[eu].join(' ')+' = '+soma(h[eu])+'\n\n'+res,[...bts,['Sair do 21',()=>{send({t:'cancela'});fecha()}]]);
+}
+function comeca(g){
  if(!NET.on)return;
+ if(g==='v21')return novo21();
  send({t:'abre',g,ini:NET.me});
  abre(g,NET.me,true);
  if(g==='sinuca')NET.sNovaEnvia();
