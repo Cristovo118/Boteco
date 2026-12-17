@@ -2567,7 +2567,7 @@ function lobby(){
  $('camb').hidden=true;$('bord').hidden=true;$('opcp').hidden=true;$('nots').innerHTML='';INFO='';bger++;{const e=$('binfo');if(e)e.style.display='none'}$('c3').style.visibility='';$('bmao').className='';const g=JOGOS.find(q=>q[0]===jg),b=$('blob');b.hidden=false;
  $('bmao').innerHTML=$('bac').innerHTML=$('bmsg').textContent=$('bpl').innerHTML='';
  b.innerHTML=`<button class="vm" data-menu="1">‹ Menu</button><h2>Baralho</h2><div class="g">${JOGOS.map(q=>`<button data-j="${q[0]}" aria-pressed="${q[0]===jg}" ${q[3]?'':'disabled'}>${q[1]}<small>${q[2]}</small></button>`).join('')}</div>
- <div>Jogadores: ${g[3].map(n=>`<button data-n="${n}" aria-pressed="${n===nj}">${n}</button>`).join('')}</div><div class="apostas"></div>${window.NET&&NET.on&&jg!=='pac'?'<button class="go amigo" data-am="1">Jogar com '+NET.amigo().replace(/[<>&"]/g,'')+' (online)</button>':''}<div id="praca" data-jg="${jg}">${window.NET&&NET.praca?NET.praca(jg):''}</div><button class="go" data-ok="1">${window.NET&&NET.on?'Jogar com o computador':'Sentar à mesa'}</button>`;
+ <div>Jogadores: ${g[3].map(n=>`<button data-n="${n}" aria-pressed="${n===nj}">${n}</button>`).join('')}</div><div class="apostas"></div>${window.NET&&NET.on&&jg!=='pac'?'<button class="go amigo" data-am="1">Jogar com '+NET.amigo().replace(/[<>&"]/g,'')+' (online)</button>':''}<div class="pr-box" data-jg="${jg}">${window.NET&&NET.praca?NET.praca(jg):''}</div><button class="go" data-ok="1">${window.NET&&NET.on?'Jogar com o computador':'Sentar à mesa'}</button>`;
  pintaApostas();
 }
 $('blob').addEventListener('click',e=>{const d=e.target.closest('button')?.dataset;if(!d)return;
@@ -4625,6 +4625,7 @@ async function criaSala(){
   peer.on('disconnected',()=>{try{if(!peer.destroyed)peer.reconnect()}catch(_){}});
  };
  tenta(0);
+ setTimeout(()=>{if(estado==='criando'){derruba('sair');toast('Não conectou. Abra o arquivo no Chrome e tente de novo.')}},15000);
 }
 async function entra(){
  lerNome();
@@ -4868,6 +4869,7 @@ function lob(){
   </div></div>`;
  }
  b.innerHTML=`<div class="nh2"><div class="nt2"><h2>${esc(tit)}</h2>${sub}</div><button class="nx" data-n="fecha" aria-label="Fechar">${ICN.x}</button></div>`+corpo;
+ if(!NET.on&&NET.praca){const d=document.createElement('div');d.className='pr-box';d.dataset.jg='sala';d.innerHTML=NET.praca('sala');b.appendChild(d)}
  micUI();
 }
 
@@ -5169,12 +5171,13 @@ const pr_livre=()=>!NET.on;
 const pr_manda=(c,o)=>{try{c&&c.open&&c.send(o)}catch(e){}};
 function pr_html(g){
  if(g==='pac'||NET.on)return'';
- if(!visivel)return`<div class="praca"><input id="pnome" maxlength="12" placeholder="Seu nome" value="${pr_limpo(nome||'')}"><button class="go" data-vis="1">Ver quem está online</button></div>`;
+ if(!visivel)return`<div class="praca"><input class="pnome" maxlength="12" placeholder="Seu nome" value="${pr_limpo(nome||'')}"><button class="go" data-vis="1">Ver quem está online</button></div>`;
  const l=lista.filter(x=>x.id!==meu);
+ if(!meu)return'<div class="praca"><small>Conectando… Se não sair disso, abra o arquivo no Chrome.</small></div>';
  return'<div class="praca"><b>Online agora</b>'+(l.length?l.map(x=>`<button data-ch="${pr_limpo(x.id)}" ${x.livre?'':'disabled'}>🟢 ${pr_limpo(x.n)} · ${x.livre?'Convidar':'ocupado'}</button>`).join(''):'<small>Ninguém por enquanto. O amigo precisa tocar em "Ver quem está online".</small>')+'</div>';
 }
 NET.praca=pr_html;
-function pr_pinta(){const d=$('praca');if(d&&!d.contains(document.activeElement&&document.activeElement.id==='pnome'?document.activeElement:null))d.innerHTML=pr_html(d.dataset.jg)}
+function pr_pinta(){for(const d of document.querySelectorAll('.pr-box'))if(!d.contains(document.activeElement)||document.activeElement.tagName!=='INPUT')d.innerHTML=pr_html(d.dataset.jg)}
 function pr_espalha(){
  const l=[{id:HUB,n:nome,livre:pr_livre()}];
  for(const[c,v]of gente){if(Date.now()-v.t>16000){gente.delete(c);c.close();continue}l.push({id:c.peer,n:v.n,livre:v.livre})}
@@ -5208,8 +5211,8 @@ async function pr_liga(){
 }
 setInterval(()=>{if(!pp)return;if(sou)pr_espalha();else if(hc){pr_manda(hc,{t:'eu',n:nome,livre:pr_livre()});if(Date.now()-visto>16000)pr_zera()}},4000);
 async function pr_convida(id,g){
- const jogo={truco:'tru',bj:'bjn',poker:'pkn',pife:'pfn',buraco:'bun'}[g];if(!jogo)return;
- quer=jogo;
+ const jogo={truco:'tru',bj:'bjn',poker:'pkn',pife:'pfn',buraco:'bun',sala:'sala'}[g];if(!jogo)return;
+ quer=jogo==='sala'?null:jogo;
  if(estado!=='esperando')await criaSala();
  for(let i=0;i<50&&estado!=='esperando';i++)await new Promise(r=>setTimeout(r,200));
  if(estado!=='esperando')return toast('Não consegui criar a sala. Tente de novo.');
@@ -5220,9 +5223,14 @@ async function pr_convida(id,g){
 const antes=conectou;
 conectou=function(){antes();if(quer&&papel==='host'){const g=quer;quer=null;setTimeout(()=>{if(NET.on)comeca(g)},900)}};
 $('blob').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
- if(b.dataset.vis){const v=$('pnome').value.trim();if(!v)return toast('Digite seu nome.');nome=v.slice(0,12);W('nick',nome);visivel=true;localStorage.setItem('btVis','1');b.blur();pr_liga();pr_pinta()}
- if(b.dataset.ch)pr_convida(b.dataset.ch,$('praca').dataset.jg);
+ if(b.dataset.vis){const v=b.parentElement.querySelector('.pnome').value.trim();if(!v)return toast('Digite seu nome.');nome=v.slice(0,12);W('nick',nome);visivel=true;localStorage.setItem('btVis','1');b.blur();pr_liga();pr_pinta()}
+ if(b.dataset.ch)pr_convida(b.dataset.ch,b.closest('.pr-box').dataset.jg);
 });
+lobby.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
+ if(b.dataset.vis){const v=b.parentElement.querySelector('.pnome').value.trim();if(!v)return toast('Digite seu nome.');nome=v.slice(0,12);W('nick',nome);visivel=true;localStorage.setItem('btVis','1');b.blur();pr_liga();pr_pinta()}
+ if(b.dataset.ch)pr_convida(b.dataset.ch,'sala');
+});
+NOMEJ.sala='Entrar na sala';
 pr_liga();
 }
 })();
@@ -5400,5 +5408,6 @@ button[aria-pressed=true],.go,.caixa .apostas button[aria-pressed=true],.nacoes 
 #blob .amigo{background:linear-gradient(#5fe08a,#2f9e58);color:#06150e}
 </style>
 <style>#blob{overflow-y:auto}.praca{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;align-items:center;margin:6px 0}.praca b{width:100%;text-align:center;color:#ffd978}.praca small{color:#fbeed5}.praca input{max-width:140px}</style>
+<style>#nbox{max-height:96%;overflow-y:auto}</style>
 </body>
 </html>
